@@ -22,6 +22,15 @@ header{background:radial-gradient(120% 140% at 100% 0,#1f4368 0,var(--ink) 60%);
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px}
 .logo i{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--gold2),var(--gold) 55%,#a97f35);display:grid;place-items:center;color:var(--ink);font-style:normal;font-size:20px}
 .icon-btn{width:40px;height:40px;border-radius:12px;background:#ffffff17;color:#fff;display:grid;place-items:center}
+.grand{display:block;width:100%;margin-top:18px;padding:14px;border-radius:20px;text-align:center;color:#fff;background:#ffffff10;border:1px solid #d9b26a88}
+.grand small{display:block;color:#b9c6d8;font-size:12px}
+.grand b{display:block;font-size:32px;color:var(--gold2);line-height:1.35}
+.grand>span{display:block;font-size:12px;color:#cbd6e6}
+.grand .warn{color:#ffd37a}
+.acc.gold{background:linear-gradient(135deg,#f3dca8,#d9b26a 50%,#a97f35);color:var(--ink)}
+.acc.gold .tag{border-color:#0b1b2e55}
+.acc.gold:after{border-color:#ffffff33}
+.dot.au{background:#f8ecd0;color:#8a6520}
 .totals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .totals div{border-top:2px solid var(--gold);padding-top:8px}
 .totals small{color:#b9c6d8;display:block;font-size:12px}
@@ -111,6 +120,11 @@ nav .add{width:60px;height:60px;border-radius:21px;background:linear-gradient(13
     <div class="logo"><i>خ</i>خزنتي</div>
     <button class="icon-btn" id="eye" aria-label="إخفاء أو إظهار الأرصدة"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
+  <button class="grand" data-go="gold">
+    <small>إجمالي كل الحسابات + الدهب بالدولار</small>
+    <b class="money" id="grand"></b>
+    <span id="grandParts"></span>
+  </button>
   <div class="totals">
     <div><small>إجمالي الدولار (مصر + الصومال)</small><b class="money" id="totUSD"></b></div>
     <div><small>إجمالي الجنيه المصري</small><b class="money" id="totEGP"></b></div>
@@ -121,6 +135,7 @@ nav .add{width:60px;height:60px;border-radius:21px;background:linear-gradient(13
   <section id="v-ops" hidden></section>
   <section id="v-rep" hidden></section>
   <section id="v-set" hidden></section>
+  <section id="v-gold" hidden></section>
 </main>
 </div>
 <nav id="nav">
@@ -139,6 +154,8 @@ const ACC_IDS=['egUSD','egEGP','soUSD'];
 const ACC_DEF={egUSD:{name:'مصر - دولار',cur:'USD',color:'#0d6b55'},egEGP:{name:'مصر - جنيه',cur:'EGP',color:'#8a2f3d'},soUSD:{name:'الصومال - دولار',cur:'USD',color:'#1b4a85'}};
 const TYPES={dep:{name:'إيداع',icon:'↓'},exp:{name:'مصروف',icon:'↑'},trf:{name:'تحويل',icon:'⇄'}};
 const CATS={exp:['أكل وشرب','مواصلات','سكن وإيجار','فواتير واتصالات','صحة','مشتريات','العيلة','شغل','أخرى'],dep:['مرتب','تجارة','تحويل وارد','تحصيل دين','أخرى']};
+CATS.exp.splice(-1,0,'شراء دهب');CATS.dep.splice(-1,0,'بيع دهب');
+const KARATS=[24,22,21,18,14];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -157,7 +174,7 @@ const today=()=>iso(new Date());
 const dmy=s=>s.split('-').reverse().join('/');
 
 /* ---------- البيانات ---------- */
-const blank=()=>({app:'khazna',version:1,updatedAt:0,accounts:Object.fromEntries(ACC_IDS.map(i=>[i,{name:ACC_DEF[i].name,opening:0}])),tx:[]});
+const blank=()=>({app:'khazna',version:1,updatedAt:0,accounts:Object.fromEntries(ACC_IDS.map(i=>[i,{name:ACC_DEF[i].name,opening:0}])),tx:[],gold:[],rates:{gold:0,ref:24,egp:0,at:''}});
 function validate(o){
   if(!o||o.app!=='khazna'||o.version!==1||!Array.isArray(o.tx)||!o.accounts)throw new Error('الملف ده مش ملف بيانات خزنتي');
   const d=blank();d.updatedAt=Number(o.updatedAt)||0;
@@ -174,6 +191,16 @@ function validate(o){
     if(t.type==='trf'){r.to=t.to;r.fee=t.fee||0;r.party=str(t.party,60);if(t.to!=='ext')r.received=t.received;}
     d.tx.push(r);
   }
+  const ids=new Set();
+  for(const g of Array.isArray(o.gold)?o.gold:[]){
+    if(!(g&&typeof g.id==='string'&&/^[\w-]{1,40}$/.test(g.id)&&!ids.has(g.id)&&KARATS.includes(g.karat)&&int(g.mg)&&g.mg>0&&/^\d{4}-\d{2}-\d{2}$/.test(g.date)))throw new Error('الملف فيه قطعة دهب بياناتها تالفة، ومتمش تحميله');
+    ids.add(g.id);d.gold.push({id:g.id,name:typeof g.name==='string'?g.name.slice(0,60):'',karat:g.karat,mg:g.mg,date:g.date});
+  }
+  const r=o.rates||{};
+  if(int(r.gold)&&r.gold>0)d.rates.gold=r.gold;
+  if(r.ref===21)d.rates.ref=21;
+  if(int(r.egp)&&r.egp>0)d.rates.egp=r.egp;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(r.at))d.rates.at=r.at;
   return d;
 }
 let storageOK=true,loadError=false;
@@ -236,6 +263,59 @@ function itemHTML(t,a,run){
   return `<button class="item ${t.type}" data-edit="${t.id}"><span class="dot">${TYPES[t.type].icon}</span><span class="mid"><b>${esc(d.title)}</b><small>${dmy(t.date)}${a?'':' · '+esc(accName(t.acc))}</small>${d.sub?`<small>${esc(d.sub)}</small>`:''}</span><span class="amt ${cls} money"><span class="num">${e>0?'+':''}${fmtN(e)}</span> ${sym(cur(id))}<small>${extra}</small></span></button>`;
 }
 
+/* ---------- الدهب والإجمالي ---------- */
+const grams=mg=>(mg/1000).toLocaleString('en-US',{maximumFractionDigits:3});
+function parseGrams(s){
+  s=String(s).trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace('٫','.').replace(/[,٬\s]/g,'');
+  if(!/^(\d+(\.\d{0,3})?|\.\d{1,3})$/.test(s))return null;
+  const v=Math.round(Number(s)*1000);return v>0&&v<=1e10?v:null;
+}
+const gramPrice=k=>db.rates.gold*k/db.rates.ref;
+const goldValue=g=>Math.round(g.mg/1000*gramPrice(g.karat));
+function wealth(){
+  const usd=balance('egUSD')+balance('soUSD'),egp=balance('egEGP');
+  const egpUsd=db.rates.egp?Math.round(egp*100/db.rates.egp):0;
+  const gold=db.gold.reduce((s,g)=>s+goldValue(g),0);
+  const mg=db.gold.reduce((s,g)=>s+g.mg,0),pure=db.gold.reduce((s,g)=>s+g.mg*g.karat/24,0);
+  const missing=[];if(egp&&!db.rates.egp)missing.push('الجنيه');if(mg&&!db.rates.gold)missing.push('الدهب');
+  return{usd,egp,egpUsd,gold,mg,pure,total:usd+egpUsd+gold,missing};
+}
+function goldCard(){
+  const w=wealth();
+  return `<button class="acc gold" data-go="gold"><div class="row"><b>الدهب</b><span class="tag"><span class="num money">${grams(w.mg)}</span> جرام</span></div><div class="bal money">${db.rates.gold||!w.mg?money(w.gold,'USD'):'اكتب سعر الجرام'}</div><div class="mini"><span>${w.mg?`يعادل <span class="num money">${grams(Math.round(w.pure))}</span> جرام عيار 24`:'اضغط عشان تضيف الدهب اللي عندك'}</span></div></button>`;
+}
+function renderGold(){
+  const w=wealth(),r=db.rates,val=c=>c?(c/100).toString():'';
+  const byK=KARATS.map(k=>[k,db.gold.filter(g=>g.karat===k).reduce((s,g)=>s+g.mg,0)]).filter(x=>x[1]);
+  $('#v-gold').innerHTML=goldCard().replace('data-go="gold"','')+
+  `<button class="btn gold" data-act="addGold">+ إضافة دهب</button>
+  <h2>أسعار التحويل</h2><div class="panel">
+  <div class="two"><div><label for="gp">سعر جرام الدهب بالدولار</label><input id="gp" inputmode="decimal" dir="ltr" placeholder="0.00" value="${val(r.gold)}"></div><div><label for="gref">السعر ده لعيار</label><select id="gref">${[24,21].map(k=>`<option value="${k}"${r.ref===k?' selected':''}>${k}</option>`).join('')}</select></div></div>
+  <div class="field"><label for="egpr">سعر الدولار الواحد بالجنيه المصري</label><input id="egpr" inputmode="decimal" dir="ltr" placeholder="0.00" value="${val(r.egp)}"></div>
+  <div class="field"><button class="btn" data-act="saveRates">حفظ الأسعار</button></div>
+  <div class="note field">الأسعار بتتكتب يدوي، وباقي العيارات بتتحسب بالنسبة. ${r.at?`آخر تحديث ${dmy(r.at)}`:''}</div></div>
+  ${byK.length?`<h2>الجرامات حسب العيار</h2><div class="panel sum" style="padding:0;overflow:hidden">${byK.map(([k,mg])=>`<div><small>عيار ${k}</small><b class="money"><span class="num">${grams(mg)}</span> جرام</b>${r.gold?`<small class="money">${money(db.gold.filter(g=>g.karat===k).reduce((s,g)=>s+goldValue(g),0),'USD')}</small>`:''}</div>`).join('')}${byK.length%2?'<div></div>':''}</div>`:''}
+  <h2>القطع المسجلة</h2><div class="panel list">${db.gold.length?[...db.gold].sort((a,b)=>b.date.localeCompare(a.date)).map(g=>`<button class="item" data-gold="${g.id}"><span class="dot au">◆</span><span class="mid"><b>${esc(g.name||'دهب')}</b><small>عيار ${g.karat} · ${dmy(g.date)}</small></span><span class="amt money"><span class="num">${grams(g.mg)}</span> جرام<small>${r.gold?money(goldValue(g),'USD'):''}</small></span></button>`).join(''):'<div class="empty">لسه مفيش دهب مسجل</div>'}</div>
+  <div class="note">لو اشتريت دهب من فلوس حساب، سجل كمان مصروف ببند «شراء دهب» عشان المبلغ ميتحسبش مرتين. ولو بعت، سجل إيداع «بيع دهب» وعدّل القطعة.</div>`;
+}
+function goldForm(id){
+  const old=db.gold.find(g=>g.id===id);let karat=old?old.karat:21;
+  sheet(old?'تعديل قطعة دهب':'إضافة دهب',`<form id="gf" novalidate>
+  <div><label for="gname">الوصف (مثلاً: سبيكة، غوايش)</label><input id="gname" maxlength="60" value="${esc(old?.name)}"></div>
+  <div class="field"><label>العيار</label><div class="chips">${KARATS.map(k=>`<button type="button" class="chip${k===karat?' on':''}" data-k="${k}">${k}</button>`).join('')}</div></div>
+  <div class="field"><label for="gmg">الوزن بالجرام</label><input class="big" id="gmg" inputmode="decimal" placeholder="0" value="${old?old.mg/1000:''}"></div>
+  <div class="field"><label for="gdate">التاريخ</label><input type="date" id="gdate" value="${old?old.date:today()}"></div>
+  <div class="field stack"><button class="btn" type="submit">حفظ</button>${old?'<button class="btn danger" type="button" id="gdel">حذف القطعة</button>':''}</div></form>`);
+  $('#gf').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;karat=Number(b.dataset.k);document.querySelectorAll('#gf [data-k]').forEach(x=>x.classList.toggle('on',x===b));};
+  if(old)$('#gdel').onclick=()=>ask('حذف القطعة','القطعة هتتمسح من حساب الدهب.','حذف',()=>{db.gold=db.gold.filter(g=>g.id!==id);commit();toast('اتحذفت');});
+  $('#gf').onsubmit=e=>{e.preventDefault();
+    const mg=parseGrams($('#gmg').value),date=$('#gdate').value;
+    if(!mg)return toast('اكتب وزن صحيح بالجرام');if(!date)return toast('اختار التاريخ');
+    const g={id:old?old.id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:$('#gname').value.trim(),karat,mg,date};
+    if(old)db.gold=db.gold.map(x=>x.id===id?g:x);else db.gold.push(g);
+    commit();closeSheet();toast('تم الحفظ ✓');};
+}
+
 /* ---------- الشاشات ---------- */
 let view='home';
 const opsF={acc:'all',type:'all',q:''};
@@ -255,7 +335,7 @@ function renderHome(){
   const cards=ACC_IDS.map(a=>{const s=statement(a,m,'9999-12-31',all);
     return `<button class="acc ${a}" data-acc="${a}"><div class="row"><b>${esc(accName(a))}</b><span class="tag">${cur(a)}</span></div><div class="bal money">${money(balance(a),cur(a))}</div><div class="mini"><span>داخل الشهر <span class="num money">${fmtN(s.sum.dep+s.sum.in)}</span></span><span>خارج الشهر <span class="num money">${fmtN(s.sum.exp+s.sum.out+s.sum.fee)}</span></span></div></button>`}).join('');
   const recent=sorted().reverse().slice(0,6);
-  $('#v-home').innerHTML=cards+`<div class="quick">${Object.entries(TYPES).map(([k,v])=>`<button class="${k}" data-new="${k}"><span class="dot">${v.icon}</span>${v.name}</button>`).join('')}</div>`+banners()+`<h2>آخر العمليات</h2><div class="panel list">${recent.length?recent.map(t=>itemHTML(t)).join(''):'<div class="empty">لسه مفيش عمليات.<br>ابدأ بكتابة رصيدك الافتتاحي من الإعدادات.</div>'}</div>`;
+  $('#v-home').innerHTML=cards+goldCard()+`<div class="quick">${Object.entries(TYPES).map(([k,v])=>`<button class="${k}" data-new="${k}"><span class="dot">${v.icon}</span>${v.name}</button>`).join('')}</div>`+banners()+`<h2>آخر العمليات</h2><div class="panel list">${recent.length?recent.map(t=>itemHTML(t)).join(''):'<div class="empty">لسه مفيش عمليات.<br>ابدأ بكتابة رصيدك الافتتاحي من الإعدادات.</div>'}</div>`;
 }
 function opsList(){
   const q=opsF.q.trim();
@@ -304,8 +384,10 @@ function renderSet(){
 function render(){
   const b={USD:0,EGP:0};ACC_IDS.forEach(a=>b[cur(a)]+=balance(a));
   $('#totUSD').innerHTML=money(b.USD,'USD');$('#totEGP').innerHTML=money(b.EGP,'EGP');
-  for(const v of ['home','ops','rep','set']){const el=$('#v-'+v);el.hidden=v!==view;if(el.hidden)el.innerHTML='';}
-  ({home:renderHome,ops:renderOps,rep:renderRep,set:renderSet})[view]();
+  const w=wealth();$('#grand').innerHTML=money(w.total,'USD');
+  $('#grandParts').innerHTML=w.missing.length?`<span class="warn">${w.missing.join(' و')} مش داخل في الإجمالي — اضغط واكتب السعر</span>`:`دولار <span class="num money">${fmtN(w.usd)}</span> · جنيه محوّل <span class="num money">${fmtN(w.egpUsd)}</span> · دهب <span class="num money">${fmtN(w.gold)}</span>`;
+  for(const v of ['home','ops','rep','set','gold']){const el=$('#v-'+v);el.hidden=v!==view;if(el.hidden)el.innerHTML='';}
+  ({home:renderHome,ops:renderOps,rep:renderRep,set:renderSet,gold:renderGold})[view]();
   document.querySelectorAll('nav [data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===view));
 }
 const go=v=>{view=v;render();scrollTo(0,0)};
@@ -400,7 +482,7 @@ function writeLinked(){
     const w=await h.createWritable();const at=db.updatedAt;await w.write(JSON.stringify(db,null,1));await w.close();pref.set('synced',at);setDirty(0);
   }).catch(()=>{link.ready=false;render();toast('تعذر الحفظ في الملف المربوط');});
 }
-const filled=d=>d.tx.length>0||ACC_IDS.some(a=>d.accounts[a].opening);
+const filled=d=>d.tx.length>0||d.gold.length>0||d.rates.gold>0||d.rates.egp>0||ACC_IDS.some(a=>d.accounts[a].opening);
 /* يقارن الملف المربوط بالتطبيق قبل أي كتابة، عشان مفيش نسخة تمسح التانية من غير علمك */
 async function syncLinked(h){
   const f=await h.getFile();
@@ -411,19 +493,23 @@ async function syncLinked(h){
   if(!data||!filled(data)||data.updatedAt===db.updatedAt||(synced&&data.updatedAt===synced))return go();
   if(!filled(db)||(synced&&db.updatedAt===synced))return take();
   link.handle=h;link.ready=false;render();
-  sheet('نسختين مختلفتين',`<p>الملف فيه ${data.tx.length} عملية، والتطبيق فيه ${db.tx.length} عملية. تحب تعتمد أنهي نسخة؟ النسخة التانية هتتبدل.</p><div class="field stack"><button class="btn" id="useFile">اعتمد نسخة الملف</button><button class="btn ghost" id="useApp">اعتمد نسخة التطبيق</button></div>`);
+  sheet('نسختين مختلفتين',`<p>الملف فيه ${data.tx.length} عملية و${data.gold.length} قطعة دهب، والتطبيق فيه ${db.tx.length} عملية و${db.gold.length} قطعة دهب. تحب تعتمد أنهي نسخة؟ النسخة التانية هتتبدل.</p><div class="field stack"><button class="btn" id="useFile">اعتمد نسخة الملف</button><button class="btn ghost" id="useApp">اعتمد نسخة التطبيق</button></div>`);
   $('#useFile').onclick=()=>{closeSheet();take();};
   $('#useApp').onclick=()=>{closeSheet();go();};
 }
 async function readData(file){if(file.size>2e7)throw new Error('الملف كبير جداً');let o;try{o=JSON.parse(await file.text())}catch(e){throw new Error('الملف ده مش ملف بيانات صحيح')}return validate(o);}
 function replaceWith(data,then){
   const apply=()=>{db=data;db.updatedAt=Date.now();loadError=false;persist();setDirty(0);render();then?then():toast('تم استرجاع البيانات ✓');};
-  if(!db.tx.length&&ACC_IDS.every(a=>!db.accounts[a].opening))return apply();
+  if(!filled(db))return apply();
   ask('استبدال البيانات',`البيانات الحالية (${db.tx.length} عملية) هتتبدل ببيانات الملف (${data.tx.length} عملية).`,'استبدال',apply);
 }
 async function allow(h){if(await h.requestPermission({mode:'readwrite'})!=='granted')return toast('محتاج إذن الكتابة في الملف');await syncLinked(h);}
 const acts={
   backup,
+  addGold:()=>goldForm(),
+  saveRates(){const read=id=>{const s=$(id).value.trim();if(!s)return 0;const v=parseAmt(s);return v>0?v:null};const gold=read('#gp'),egp=read('#egpr');
+    if(gold===null||egp===null)return toast('اكتب سعر صحيح أكبر من صفر');
+    db.rates={gold,ref:Number($('#gref').value)===21?21:24,egp,at:today()};commit();toast('اتحدثت الأسعار ✓');},
   async linkNew(){try{await allow(await showSaveFilePicker({suggestedName:'khazna-data.json',types:[{description:'بيانات خزنتي',accept:{'application/json':['.json']}}]}))}catch(e){if(e.name!=='AbortError')toast(e.message?.startsWith('الملف')?e.message:'تعذر ربط الملف هنا، استخدم «حفظ نسخة»')}},
   async linkOpen(){try{const [h]=await showOpenFilePicker();await allow(h)}catch(e){if(e.name!=='AbortError')toast(e.message?.startsWith('الملف')?e.message:'تعذر ربط الملف')}},
   async relink(){try{await allow(link.handle)}catch(e){toast('تعذر التفعيل، اربط الملف من جديد')}},
@@ -480,7 +566,7 @@ async function makePDF(list){
     if(s.cats.length){
       y+=22;t('المصروفات حسب البند',W-M,y,{size:25,bold:true});y+=20;
       const max=s.cats[0][1];
-      for(const [n,v] of s.cats.slice(0,9)){y+=34;t(n,W-M,y,{size:20,max:210});const bw=Math.max(6,v/max*620);box(x,W-M-230-bw,y-16,bw,17,8,'#d9b26a');t(fmtN(v),M,y,{size:20,align:'left',ltr:true});}
+      for(const [n,v] of s.cats.slice(0,12)){y+=34;t(n,W-M,y,{size:20,max:210});const bw=Math.max(6,v/max*620);box(x,W-M-230-bw,y-16,bw,17,8,'#d9b26a');t(fmtN(v),M,y,{size:20,align:'left',ltr:true});}
       y+=18;
     }
     y+=24;thead();
@@ -526,8 +612,10 @@ function buildPDF(images){
 /* ---------- الأحداث ---------- */
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.id==='addBtn'?txForm('exp'):go(b.dataset.v);});
 $('#eye').onclick=()=>{const m=document.body.classList.toggle('masked');pref.set('masked',m?'1':'');};
+$('.grand').onclick=()=>go('gold');
 document.querySelector('main').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.gold)return goldForm(d.gold);
   if(d.act)return acts[d.act]();
   if(d.go)return go(d.go);
   if(d.new)return txForm(d.new);
