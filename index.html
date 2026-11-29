@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1b2e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="خزنتي">
+<meta name="apple-mobile-web-app-title" content="CFW">
 <title>CFW</title>
 <style>
 :root{--ink:#0b1b2e;--ink2:#16304d;--gold:#d9b26a;--gold2:#f3dca8;--bg:#f4f1ea;--card:#fff;--txt:#17212f;--mut:#6b7585;--line:#e7e1d5;--in:#0f8a5f;--out:#c2413a;--trf:#2f67c8}
@@ -20,7 +20,7 @@ button{cursor:pointer;border:0;background:none}
 header{background:radial-gradient(120% 140% at 100% 0,#1f4368 0,var(--ink) 60%);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 74px;border-radius:0 0 30px 30px}
 .brand{display:flex;align-items:center;justify-content:space-between}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px}
-.logo i{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--gold2),var(--gold) 55%,#a97f35);display:grid;place-items:center;color:var(--ink);font-style:normal;font-size:20px}
+.logo svg{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff30;flex:none}.logo span{display:flex;flex-direction:column;line-height:1.2;align-items:flex-start}.logo small{font-size:10px;font-weight:600;letter-spacing:.08em;color:#cbd6e6}
 .icon-btn{width:40px;height:40px;border-radius:12px;background:#ffffff17;color:#fff;display:grid;place-items:center}
 .grand{display:block;width:100%;margin-top:18px;padding:14px;border-radius:20px;text-align:center;color:#fff;background:#ffffff10;border:1px solid #d9b26a88}
 .grand small{display:block;color:#b9c6d8;font-size:12px}
@@ -117,7 +117,7 @@ nav .add{width:60px;height:60px;border-radius:21px;background:linear-gradient(13
 <div class="app" id="app">
 <header>
   <div class="brand">
-    <div class="logo"><i>CFW</i>CFW</div>
+    <div class="logo" dir="ltr"><svg viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" fill="#0b1b2e"/><g fill="none" stroke-width="20" transform="translate(162.35 335) scale(2.7)"><path stroke="#fff" d="M70.7 21.7A40 40 0 1 0 70.7 78.3M98 100V10H150M98 51H141"/><clipPath id="lw"><rect x="150" width="140" height="100"/></clipPath><path stroke="#2FD08A" clip-path="url(#lw)" stroke-miterlimit="12" d="M167.6-12L193 100L217 22L241 100L266.4-12"/></g><path d="M150 726H384L470 660L560 706L838 650" fill="none" stroke="#F2B84B" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="866" cy="644" r="22" fill="#F2B84B"/></svg><span>CFW<small>CASH FLOW WALLET</small></span></div>
     <button class="icon-btn" id="eye" aria-label="إخفاء أو إظهار الأرصدة"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <button class="grand" data-go="gold">
@@ -176,7 +176,7 @@ const dmy=s=>s.split('-').reverse().join('/');
 /* ---------- البيانات ---------- */
 const blank=()=>({app:'khazna',version:1,updatedAt:0,accounts:Object.fromEntries(ACC_IDS.map(i=>[i,{name:ACC_DEF[i].name,opening:0}])),tx:[],gold:[],rates:{gold:0,ref:24,egp:0,at:''}});
 function validate(o){
-  if(!o||o.app!=='khazna'||o.version!==1||!Array.isArray(o.tx)||!o.accounts)throw new Error('الملف ده مش ملف بيانات خزنتي');
+  if(!o||o.app!=='khazna'||o.version!==1||!Array.isArray(o.tx)||!o.accounts)throw new Error('الملف ده مش ملف بيانات CFW');
   const d=blank();d.updatedAt=Number(o.updatedAt)||0;
   const int=v=>Number.isSafeInteger(v)&&Math.abs(v)<=1e14;
   for(const i of ACC_IDS){const a=o.accounts[i]||{};if(typeof a.name==='string'&&a.name.trim())d.accounts[i].name=a.name.slice(0,40);if(int(a.opening))d.accounts[i].opening=a.opening;}
@@ -510,7 +510,7 @@ const acts={
   saveRates(){const read=id=>{const s=$(id).value.trim();if(!s)return 0;const v=parseAmt(s);return v>0?v:null};const gold=read('#gp'),egp=read('#egpr');
     if(gold===null||egp===null)return toast('اكتب سعر صحيح أكبر من صفر');
     db.rates={gold,ref:Number($('#gref').value)===21?21:24,egp,at:today()};commit();toast('اتحدثت الأسعار ✓');},
-  async linkNew(){try{await allow(await showSaveFilePicker({suggestedName:'khazna-data.json',types:[{description:'بيانات خزنتي',accept:{'application/json':['.json']}}]}))}catch(e){if(e.name!=='AbortError')toast(e.message?.startsWith('الملف')?e.message:'تعذر ربط الملف هنا، استخدم «حفظ نسخة»')}},
+  async linkNew(){try{await allow(await showSaveFilePicker({suggestedName:'khazna-data.json',types:[{description:'بيانات CFW',accept:{'application/json':['.json']}}]}))}catch(e){if(e.name!=='AbortError')toast(e.message?.startsWith('الملف')?e.message:'تعذر ربط الملف هنا، استخدم «حفظ نسخة»')}},
   async linkOpen(){try{const [h]=await showOpenFilePicker();await allow(h)}catch(e){if(e.name!=='AbortError')toast(e.message?.startsWith('الملف')?e.message:'تعذر ربط الملف')}},
   async relink(){try{await allow(link.handle)}catch(e){toast('تعذر التفعيل، اربط الملف من جديد')}},
   async unlink(){link.handle=null;link.ready=false;try{await idb('readwrite',s=>s.delete('file'))}catch(e){}pref.set('synced','');render();},
@@ -539,14 +539,23 @@ function pen(x){
   };
 }
 function box(x,px,py,w,h,r,fill){x.beginPath();x.moveTo(px+r,py);x.arcTo(px+w,py,px+w,py+h,r);x.arcTo(px+w,py+h,px,py+h,r);x.arcTo(px,py+h,px,py,r);x.arcTo(px,py,px+w,py,r);x.closePath();x.fillStyle=fill;x.fill();}
+function logo(x,px,py,size){
+  box(x,px,py,size,size,size*.22,'#16304d');
+  x.save();x.translate(px,py);x.scale(size/1024,size/1024);
+  x.save();x.translate(162.35,335);x.scale(2.7,2.7);x.lineWidth=20;x.lineCap='butt';x.lineJoin='miter';x.miterLimit=12;
+  x.strokeStyle='#fff';x.stroke(new Path2D('M70.7 21.7A40 40 0 1 0 70.7 78.3M98 100V10H150M98 51H141'));
+  x.beginPath();x.rect(150,0,140,100);x.clip();x.strokeStyle='#2FD08A';x.stroke(new Path2D('M167.6 -12L193 100L217 22L241 100L266.4 -12'));x.restore();
+  x.lineWidth=22;x.lineCap=x.lineJoin='round';x.strokeStyle=x.fillStyle='#F2B84B';x.stroke(new Path2D('M150 726H384L470 660L560 706L838 650'));
+  x.beginPath();x.arc(866,644,22,0,7);x.fill();x.restore();
+}
 async function makePDF(list){
   const pages=[];let c,x,t,y;
-  const flush=()=>{if(!c)return;x.fillStyle='#e7e1d5';x.fillRect(M,H-80,W-2*M,2);t('صادر من تطبيق خزنتي — للمتابعة الشخصية',W-M,H-42,{size:18,color:'#6b7585'});t(`صفحة ${pages.length+1}`,M,H-42,{size:18,color:'#6b7585',align:'left'});pages.push(c.toDataURL('image/jpeg',.9));c.width=c.height=0;c=null;};
+  const flush=()=>{if(!c)return;x.fillStyle='#e7e1d5';x.fillRect(M,H-80,W-2*M,2);t('صادر من تطبيق CFW — للمتابعة الشخصية',W-M,H-42,{size:18,color:'#6b7585'});t(`صفحة ${pages.length+1}`,M,H-42,{size:18,color:'#6b7585',align:'left'});pages.push(c.toDataURL('image/jpeg',.9));c.width=c.height=0;c=null;};
   const newPage=()=>{flush();c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');t=pen(x);x.fillStyle='#fff';x.fillRect(0,0,W,H);};
   const head=s=>{
     newPage();x.fillStyle='#0b1b2e';x.fillRect(0,0,W,230);x.fillStyle=ACC_DEF[s.a].color;x.fillRect(0,230,W,14);x.fillStyle='#d9b26a';x.fillRect(0,244,W,5);
-    box(x,W-M-86,66,86,86,22,'#d9b26a');t('خ',W-M-43,128,{size:52,bold:true,color:'#0b1b2e',align:'center'});
-    t('خزنتي',W-M-110,105,{size:42,bold:true,color:'#fff'});t('كشف حساب',W-M-110,150,{size:28,color:'#f3dca8'});
+    logo(x,W-M-86,66,86);
+    t('Cash Flow Wallet',W-M-110,105,{size:42,bold:true,color:'#fff',ltr:true});t('كشف حساب',W-M-110,150,{size:28,color:'#f3dca8'});
     t(accName(s.a),M,100,{size:36,bold:true,color:'#fff',align:'left',max:520});
     t(`من ${dmy(rep.from)} إلى ${dmy(rep.to)}`,M,148,{color:'#cbd6e6',align:'left'});
     t(`العملة: ${s.a==='egEGP'?'جنيه مصري':'دولار أمريكي'}  ·  تاريخ الإصدار ${dmy(today())}`,M,188,{size:20,color:'#cbd6e6',align:'left'});
